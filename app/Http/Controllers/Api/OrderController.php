@@ -8,6 +8,7 @@ use App\Models\OrderItem;
 use App\Models\Customer; // To fetch customer details if needed
 use App\Models\Product;  // To fetch product details if needed
 use App\Models\Icitem;
+use App\Services\OrderItemQuantityNotes;
 use App\Services\StockService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -535,10 +536,23 @@ class OrderController extends Controller
             'items.*.discount' => 'nullable|numeric|min:0',
             'items.*.is_free_good' => 'nullable|boolean',
             'items.*.item_group' => 'nullable|string',
+            ...OrderItemQuantityNotes::rules('items.*.quantity_notes'),
         ]);
 
         if ($validator->fails()) {
             return makeResponse(422, 'Validation errors.', ['errors' => $validator->errors()]);
+        }
+
+        $items = $request->input('items');
+        foreach ($items as $index => $item) {
+            $notes = $item['quantity_notes'] ?? [];
+            OrderItemQuantityNotes::validateItem($validator, "items.$index.quantity_notes", $notes, (float) $item['quantity']);
+        }
+        if ($validator->errors()->isNotEmpty()) {
+            return makeResponse(422, 'Validation errors.', ['errors' => $validator->errors()]);
+        }
+        if (array_filter(array_column($items, 'quantity_notes')) && !$request->user()?->hasRole('admin')) {
+            return makeResponse(403, 'Only administrators can add item quantity notes.');
         }
 
         DB::beginTransaction();
@@ -593,9 +607,6 @@ class OrderController extends Controller
 
             // Initialize stock service
             $stockService = new StockService();
-
-            // Get items from request
-            $items = $request->input('items', []);
 
             // Helper function to get product by product_no from icitem table (following existing pattern)
             $getIcitem = function($itemData) {
@@ -678,6 +689,7 @@ class OrderController extends Controller
                     'sku_code' => $icitem->ITEMNO, // Use ITEMNO as SKU
                     'unit' => $icitem->UNIT ?? null,
                     'quantity' => $quantity,
+                    'quantity_notes' => OrderItemQuantityNotes::normalize($itemData['quantity_notes'] ?? []),
                     'unit_price' => $unitPrice,
                     'discount' => $discount,
                     'is_free_good' => $isFreeGood,
@@ -742,6 +754,7 @@ class OrderController extends Controller
                         'sku_code' => $icitem->ITEMNO, // Use ITEMNO as SKU
                         'unit' => $icitem->UNIT ?? null,
                         'quantity' => $quantity,
+                        'quantity_notes' => OrderItemQuantityNotes::normalize($itemData['quantity_notes'] ?? []),
                         'unit_price' => $unitPrice,
                         'discount' => $discount,
                         'is_free_good' => $isFreeGood,

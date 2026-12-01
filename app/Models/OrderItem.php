@@ -24,6 +24,7 @@ class OrderItem extends BaseModel
         'sku_code',             // Denormalized SKU
         'unit',
         'quantity',
+        'quantity_notes',
         'unit_price',
         'discount',             // Discount amount for this line item
         'amount',
@@ -36,6 +37,7 @@ class OrderItem extends BaseModel
 
     protected $casts = [
         'quantity' => 'decimal:2', // Or integer if you don't allow partial quantities
+        'quantity_notes' => 'array',
         'unit_price' => 'decimal:2',
         'discount' => 'decimal:2',
         'is_free_good' => 'boolean',
