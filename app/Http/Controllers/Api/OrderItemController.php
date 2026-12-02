@@ -7,7 +7,7 @@ use App\Models\Order;
 use App\Models\OrderItem;
 use App\Models\Customer; // To fetch customer details if needed
 use App\Models\Icitem;  // To fetch product details from icitem table (actual inventory data)
-use App\Services\OrderItemQuantityNotes;
+use App\Services\ItemQuantityNotes;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
@@ -86,7 +86,7 @@ class OrderItemController extends Controller
             'quantity' => 'required|numeric|min:0.01',
             'unit_price' => 'required|numeric|min:0',
             'discount' => 'nullable|numeric|min:0',
-            ...OrderItemQuantityNotes::rules('quantity_notes'),
+            ...ItemQuantityNotes::rules('quantity_notes'),
         ]);
 
         if ($validator->fails()) {
@@ -103,7 +103,7 @@ class OrderItemController extends Controller
                 DB::rollBack();
                 return makeResponse(403, 'Only administrators can change item quantity notes.');
             }
-            OrderItemQuantityNotes::validateItem($validator, 'quantity_notes', $notes, (float) $request->input('quantity'));
+            ItemQuantityNotes::validateItem($validator, 'quantity_notes', $notes, (float) $request->input('quantity'));
             if ($validator->errors()->isNotEmpty()) {
                 DB::rollBack();
                 return makeResponse(422, 'Validation errors.', ['errors' => $validator->errors()]);
@@ -121,7 +121,7 @@ class OrderItemController extends Controller
                 'trade_return_is_good',
             ]);
             if ($request->has('quantity_notes')) {
-                $orderData['quantity_notes'] = OrderItemQuantityNotes::normalize($notes);
+                $orderData['quantity_notes'] = ItemQuantityNotes::normalize($notes);
             }
 
             $order_id = $orderData['order_id'];

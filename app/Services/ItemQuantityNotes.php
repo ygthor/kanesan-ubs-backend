@@ -4,7 +4,7 @@ namespace App\Services;
 
 use Illuminate\Validation\Validator;
 
-class OrderItemQuantityNotes
+class ItemQuantityNotes
 {
     public static function rules(string $attribute): array
     {

@@ -9,13 +9,17 @@ use App\Models\Customer;
 use App\Models\Receipt;
 use App\Models\User;
 use App\Models\Territory;
+use App\Models\Icitem;
 use App\Services\BusinessReportService;
+use App\Services\StockService;
 use App\Services\PDF\ReportPDF;
 use App\Exports\GroupProductSalesByYearExport;
 use App\Exports\GroupProductSalesByAgentExport;
+use App\Exports\StockBalanceSheetExport;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 use Maatwebsite\Excel\Facades\Excel;
 
 class ReportController extends Controller
@@ -93,9 +97,74 @@ class ReportController extends Controller
                 'route' => route('admin.reports.group-product-sales-agent'),
                 'icon' => 'fas fa-user-friends',
             ],
+            [
+                'name' => 'Stock Balance Sheet',
+                'description' => 'Compare current stock with the physical lorry count by agent and item group.',
+                'route' => route('admin.reports.stock-balance-sheet'),
+                'icon' => 'fas fa-clipboard-list',
+            ],
         ];
 
         return view('admin.reports.index', compact('reports'));
+    }
+
+    public function stockBalanceSheet(Request $request, StockService $stockService)
+    {
+        $this->checkAccess();
+
+        return view('admin.reports.stock-balance-sheet', $this->stockBalanceSheetData($request, $stockService) + [
+            'groups' => $this->getItemGroups(),
+        ]);
+    }
+
+    public function exportStockBalanceSheet(Request $request, StockService $stockService)
+    {
+        $this->checkAccess();
+
+        $report = $this->stockBalanceSheetData($request, $stockService, requireAgent: true);
+
+        return Excel::download(new StockBalanceSheetExport($report), 'stock-balance-sheet.xlsx');
+    }
+
+    private function stockBalanceSheetData(Request $request, StockService $stockService, bool $requireAgent = false): array
+    {
+        $filters = $request->validate([
+            'agent_no' => ($requireAgent ? 'required' : 'nullable') . '|string|max:255',
+            'group' => 'nullable|string|max:255',
+        ]);
+        $selectedAgent = $filters['agent_no'] ?? '';
+        $group = $filters['group'] ?? '';
+        $agents = $this->getAgents();
+        $agent = null;
+        $rows = collect();
+
+        if ($selectedAgent !== '') {
+            $agent = $agents->firstWhere('username', $selectedAgent) ?? $agents->firstWhere('name', $selectedAgent);
+            if (!$agent) {
+                throw ValidationException::withMessages(['agent_no' => 'Select an available agent.']);
+            }
+
+            $stock = $stockService->getAgentStockSummaryKeyed($agent->name ?: $agent->username);
+            $rows = Icitem::active()
+                ->when($group !== '', fn ($query) => $query->where('GROUP', $group))
+                ->orderBy('GROUP')
+                ->orderBy('ITEMNO')
+                ->get(['ITEMNO', 'DESP', 'GROUP'])
+                ->map(fn ($item) => [
+                    'code' => $item->ITEMNO,
+                    'description' => $item->DESP ?? '',
+                    'group' => $item->GROUP ?? '',
+                    'current_stock' => $stockService->getStockFromKeyedSummary($stock, $item->ITEMNO)['available'],
+                ]);
+        }
+
+        return [
+            'agents' => $agents,
+            'agent' => $agent,
+            'group' => $group,
+            'rows' => $rows,
+            'printedAt' => now()->format('d/m/Y H:i:s') . ' MYT',
+        ];
     }
 
     /**

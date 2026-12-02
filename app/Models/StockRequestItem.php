@@ -12,8 +12,11 @@ class StockRequestItem extends Model
         'description',
         'unit',
         'requested_qty',
+        'quantity_notes',
         'approved_qty',
     ];
+
+    protected $casts = ['quantity_notes' => 'array'];
 
     public function stockRequest()
     {

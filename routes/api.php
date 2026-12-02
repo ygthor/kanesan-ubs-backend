@@ -208,6 +208,7 @@ Route::middleware(['auth:sanctum'])->group(function () {
     // Stock Request routes (agent)
     Route::get('/stock-requests', [StockRequestController::class, 'index'])->name('stock-requests.index');
     Route::post('/stock-requests', [StockRequestController::class, 'store'])->name('stock-requests.store');
+    Route::get('/stock-requests/pending-quantities', [StockRequestController::class, 'pendingQuantities'])->name('stock-requests.pending-quantities');
     Route::get('/stock-requests/{id}', [StockRequestController::class, 'show'])->name('stock-requests.show');
 
     Route::get('/debts', [DebtController::class, 'index'])->name('debts.index')->middleware('filter.customer');

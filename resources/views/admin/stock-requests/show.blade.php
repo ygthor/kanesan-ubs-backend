@@ -139,6 +139,7 @@
                                                required>
                                     </td>
                                 </tr>
+                                @include('admin.partials.item-quantity-notes', ['columnSpan' => 6])
                                 @php
                                     $itemIndex++;
                                     $rowNo++;
@@ -226,6 +227,7 @@
                                     @endif
                                 </td>
                             </tr>
+                            @include('admin.partials.item-quantity-notes', ['columnSpan' => 6])
                             @php $rowNo++; @endphp
                         @endforeach
                     @endforeach
