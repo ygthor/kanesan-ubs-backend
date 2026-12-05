@@ -128,7 +128,7 @@
                                     <td>{{ $item->item_no }}</td>
                                     <td>{{ $item->description ?? '-' }}</td>
                                     <td>{{ $item->unit ?? '-' }}</td>
-                                    <td class="text-right">{{ $formatQty($item->requested_qty) }}</td>
+                                    <td class="text-right font-weight-bold" style="font-size: 1.05rem;">{{ $formatQty($item->requested_qty) }}</td>
                                     <td class="text-right">
                                         <input type="number"
                                                name="items[{{ $itemIndex }}][approved_qty]"
@@ -139,7 +139,7 @@
                                                required>
                                     </td>
                                 </tr>
-                                @include('admin.partials.item-quantity-notes', ['columnSpan' => 6])
+                                @include('admin.stock-requests.partials.item-quantity-notes')
                                 @php
                                     $itemIndex++;
                                     $rowNo++;
@@ -218,7 +218,7 @@
                                 <td>{{ $item->item_no }}</td>
                                 <td>{{ $item->description ?? '-' }}</td>
                                 <td>{{ $item->unit ?? '-' }}</td>
-                                <td class="text-right">{{ $formatQty($item->requested_qty) }}</td>
+                                <td class="text-right font-weight-bold" style="font-size: 1.05rem;">{{ $formatQty($item->requested_qty) }}</td>
                                 <td class="text-right">
                                     @if($item->approved_qty !== null)
                                         {{ $formatQty($item->approved_qty) }}
@@ -227,7 +227,7 @@
                                     @endif
                                 </td>
                             </tr>
-                            @include('admin.partials.item-quantity-notes', ['columnSpan' => 6])
+                            @include('admin.stock-requests.partials.item-quantity-notes')
                             @php $rowNo++; @endphp
                         @endforeach
                     @endforeach

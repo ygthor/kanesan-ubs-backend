@@ -47,8 +47,17 @@
                     <td>{{ $item->item_no }}</td>
                     <td>{{ $item->description ?: '-' }}</td>
                     <td>{{ $item->unit ?: '-' }}</td>
-                    <td align="right">{{ rtrim(rtrim(number_format((float) $item->requested_qty, 4, '.', ''), '0'), '.') }}</td>
+                    <td align="right" style="font-weight: bold; font-size: 15px;">{{ rtrim(rtrim(number_format((float) $item->requested_qty, 4, '.', ''), '0'), '.') }}</td>
                 </tr>
+                @if(!empty($item->quantity_notes))
+                    @foreach($item->quantity_notes as $note)
+                        <tr style="background-color: #fff4cc; color: #212529; font-size: 12px;">
+                            <td></td>
+                            <td colspan="2" style="padding-left: 20px; font-style: italic; word-break: break-word;">{{ $note['text'] }}</td>
+                            <td align="right">{{ rtrim(rtrim(number_format((float) $note['quantity'], 2, '.', ''), '0'), '.') }}</td>
+                        </tr>
+                    @endforeach
+                @endif
             @endforeach
         </tbody>
     </table>
