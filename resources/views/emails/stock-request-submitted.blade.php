@@ -37,6 +37,7 @@
             <tr style="background: #f3f4f6;">
                 <th align="left">Item No</th>
                 <th align="left">Description</th>
+                <th align="center">Sub</th>
                 <th align="left">Unit</th>
                 <th align="right">Requested Qty</th>
             </tr>
@@ -46,6 +47,7 @@
                 <tr>
                     <td>{{ $item->item_no }}</td>
                     <td>{{ $item->description ?: '-' }}</td>
+                    <td></td>
                     <td>{{ $item->unit ?: '-' }}</td>
                     <td align="right" style="font-weight: bold; font-size: 15px;">{{ rtrim(rtrim(number_format((float) $item->requested_qty, 4, '.', ''), '0'), '.') }}</td>
                 </tr>
@@ -53,8 +55,10 @@
                     @foreach($item->quantity_notes as $note)
                         <tr style="background-color: #fff4cc; color: #212529; font-size: 12px;">
                             <td></td>
-                            <td colspan="2" style="padding-left: 20px; font-style: italic; word-break: break-word;">{{ $note['text'] }}</td>
-                            <td align="right">{{ rtrim(rtrim(number_format((float) $note['quantity'], 2, '.', ''), '0'), '.') }}</td>
+                            <td style="padding-left: 20px; font-style: italic; word-break: break-word;">{{ $note['text'] }}</td>
+                            <td align="center">{{ rtrim(rtrim(number_format((float) $note['quantity'], 2, '.', ''), '0'), '.') }}</td>
+                            <td></td>
+                            <td></td>
                         </tr>
                     @endforeach
                 @endif

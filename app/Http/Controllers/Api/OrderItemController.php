@@ -99,10 +99,6 @@ class OrderItemController extends Controller
             $savedNotes = $orderItem?->quantity_notes ?? [];
             $notes = $request->input('quantity_notes', $savedNotes);
 
-            if ($request->has('quantity_notes') && ($notes || $savedNotes) && !$request->user()?->hasRole('admin')) {
-                DB::rollBack();
-                return makeResponse(403, 'Only administrators can change item quantity notes.');
-            }
             ItemQuantityNotes::validateItem($validator, 'quantity_notes', $notes, (float) $request->input('quantity'));
             if ($validator->errors()->isNotEmpty()) {
                 DB::rollBack();

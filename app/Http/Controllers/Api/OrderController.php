@@ -551,9 +551,6 @@ class OrderController extends Controller
         if ($validator->errors()->isNotEmpty()) {
             return makeResponse(422, 'Validation errors.', ['errors' => $validator->errors()]);
         }
-        if (array_filter(array_column($items, 'quantity_notes')) && !$request->user()?->hasRole('admin')) {
-            return makeResponse(403, 'Only administrators can add item quantity notes.');
-        }
 
         DB::beginTransaction();
         try {

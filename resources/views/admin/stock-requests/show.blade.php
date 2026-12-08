@@ -99,8 +99,9 @@
                             <th style="width:60px" class="text-center">No.</th>
                             <th>Item Code</th>
                             <th>Description</th>
+                            <th style="width:90px" class="text-center">Sub</th>
                             <th>Unit</th>
-                            <th style="width:130px">Requested Qty</th>
+                            <th style="width:130px" class="text-right">Requested Qty</th>
                             <th style="width:150px" class="text-right">Approved Qty <small class="text-muted">(editable)</small></th>
                         </tr>
                     </thead>
@@ -113,7 +114,7 @@
                         @endphp
                         @foreach($groupedItems as $groupName => $items)
                             <tr>
-                                <td colspan="6" class="bg-light font-weight-bold">Group :{{ $groupName }}</td>
+                                <td colspan="7" class="bg-light font-weight-bold">Group :{{ $groupName }}</td>
                             </tr>
                             @foreach($items as $item)
                                 @php
@@ -127,6 +128,7 @@
                                     <td class="text-center">{{ $rowNo }}</td>
                                     <td>{{ $item->item_no }}</td>
                                     <td>{{ $item->description ?? '-' }}</td>
+                                    <td></td>
                                     <td>{{ $item->unit ?? '-' }}</td>
                                     <td class="text-right font-weight-bold" style="font-size: 1.05rem;">{{ $formatQty($item->requested_qty) }}</td>
                                     <td class="text-right">
@@ -191,6 +193,7 @@
                         <th style="width:60px" class="text-center">No.</th>
                         <th>Item Code</th>
                         <th>Description</th>
+                        <th style="width:90px" class="text-center">Sub</th>
                         <th>Unit</th>
                         <th class="text-right">Requested Qty</th>
                         <th class="text-right">Approved Qty</th>
@@ -204,7 +207,7 @@
                     @endphp
                     @foreach($groupedItems as $groupName => $items)
                         <tr>
-                            <td colspan="6" class="bg-light font-weight-bold">Group :{{ $groupName }}</td>
+                            <td colspan="7" class="bg-light font-weight-bold">Group :{{ $groupName }}</td>
                         </tr>
                         @foreach($items as $item)
                             @php
@@ -217,6 +220,7 @@
                                 <td class="text-center">{{ $rowNo }}</td>
                                 <td>{{ $item->item_no }}</td>
                                 <td>{{ $item->description ?? '-' }}</td>
+                                <td></td>
                                 <td>{{ $item->unit ?? '-' }}</td>
                                 <td class="text-right font-weight-bold" style="font-size: 1.05rem;">{{ $formatQty($item->requested_qty) }}</td>
                                 <td class="text-right">

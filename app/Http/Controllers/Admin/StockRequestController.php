@@ -113,19 +113,21 @@ class StockRequestController extends Controller
         $pageWidth = $pdf->getPageWidth() - $left - $right;
         $colNo = 10.0;
         $colCode = 24.0;
-        $colDesc = 99.0;
+        $colSubQty = 18.0;
         $colUnit = 18.0;
-        $colReq = $pageWidth - ($colNo + $colCode + $colDesc + $colUnit);
+        $colReq = 28.0;
+        $colDesc = $pageWidth - ($colNo + $colCode + $colSubQty + $colUnit + $colReq);
         $itemCount = $stockRequest->items->count();
 
-        $drawTableHeader = function () use ($pdf, $pageWidth, $colNo, $colCode, $colDesc, $colUnit, $colReq) {
+        $drawTableHeader = function () use ($pdf, $pageWidth, $colNo, $colCode, $colDesc, $colSubQty, $colUnit, $colReq) {
             $pdf->SetFont('helvetica', 'B', 9);
             $pdf->SetFillColor(243, 244, 246);
             $pdf->Cell($colNo, 8, 'No.', 1, 0, 'C', true);
             $pdf->Cell($colCode, 8, 'ITEM CODE', 1, 0, 'L', true);
             $pdf->Cell($colDesc, 8, 'DESCRIPTION', 1, 0, 'L', true);
+            $pdf->Cell($colSubQty, 8, 'SUB', 1, 0, 'C', true);
             $pdf->Cell($colUnit, 8, 'UNIT', 1, 0, 'L', true);
-            $pdf->Cell($colReq, 8, 'REQUESTED', 1, 1, 'R', true);
+            $pdf->Cell($colReq, 8, 'REQUESTED', 1, 1, 'C', true);
             $pdf->SetFont('helvetica', '', 9);
             $pdf->SetX(($pdf->getPageWidth() - $pageWidth) / 2);
         };
@@ -191,13 +193,13 @@ class StockRequestController extends Controller
                 $pdf->Cell($colNo, $rowHeight, (string) $rowNo, 1, 0, 'C');
                 $pdf->Cell($colCode, $rowHeight, (string) $item->item_no, 1, 0, 'L');
                 $pdf->MultiCell($colDesc, $rowHeight, $desc, 1, 'L', false, 0);
+                $pdf->Cell($colSubQty, $rowHeight, '', 1, 0, 'C');
                 $pdf->Cell($colUnit, $rowHeight, (string) ($item->unit ?? '-'), 1, 0, 'L');
                 $pdf->SetFont('helvetica', 'B', 9);
                 $pdf->Cell($colReq, $rowHeight, $formatQty($item->requested_qty), 1, 0, 'C');
                 $pdf->SetXY($x, $y + $rowHeight);
 
                 if (!empty($item->quantity_notes) && is_array($item->quantity_notes)) {
-                    $colNoteText = $colDesc + $colUnit;
                     $origPaddings = $pdf->getCellPaddings();
 
                     foreach ($item->quantity_notes as $note) {
@@ -206,7 +208,7 @@ class StockRequestController extends Controller
 
                         $pdf->SetFont('helvetica', 'I', 8);
                         $pdf->setCellPaddings(5, $origPaddings['T'], $origPaddings['R'], $origPaddings['B']);
-                        $noteHeight = $pdf->getStringHeight($colNoteText, $noteText);
+                        $noteHeight = $pdf->getStringHeight($colDesc, $noteText);
                         $pdf->setCellPaddings($origPaddings['L'], $origPaddings['T'], $origPaddings['R'], $origPaddings['B']);
                         $noteRowHeight = max(5.5, $noteHeight + 1);
 
@@ -223,11 +225,13 @@ class StockRequestController extends Controller
 
                         $pdf->SetFont('helvetica', 'I', 8);
                         $pdf->setCellPaddings(5, $origPaddings['T'], $origPaddings['R'], $origPaddings['B']);
-                        $pdf->MultiCell($colNoteText, $noteRowHeight, $noteText, 1, 'L', true, 0, '', '', true, 0, false, true, $noteRowHeight, 'M');
+                        $pdf->MultiCell($colDesc, $noteRowHeight, $noteText, 1, 'L', true, 0, '', '', true, 0, false, true, $noteRowHeight, 'M');
                         $pdf->setCellPaddings($origPaddings['L'], $origPaddings['T'], $origPaddings['R'], $origPaddings['B']);
 
                         $pdf->SetFont('helvetica', '', 8);
-                        $pdf->Cell($colReq, $noteRowHeight, $noteQty, 1, 0, 'C', true);
+                        $pdf->Cell($colSubQty, $noteRowHeight, $noteQty, 1, 0, 'C', true);
+                        $pdf->Cell($colUnit, $noteRowHeight, '', 1, 0, 'L', true);
+                        $pdf->Cell($colReq, $noteRowHeight, '', 1, 0, 'C', true);
 
                         $pdf->SetTextColor(0, 0, 0);
                         $pdf->SetXY($nx, $ny + $noteRowHeight);
