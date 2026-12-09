@@ -123,6 +123,7 @@ Route::middleware(['auth'])->prefix('admin')->name('admin.')->group(function () 
         Route::get('/sales', [\App\Http\Controllers\Admin\ReportController::class, 'salesReport'])->name('sales');
         Route::get('/item-sales', [\App\Http\Controllers\Admin\ReportController::class, 'itemSalesReport'])->name('item-sales');
         Route::get('/stock-balance-sheet', [\App\Http\Controllers\Admin\ReportController::class, 'stockBalanceSheet'])->name('stock-balance-sheet');
+        Route::get('/stock-balance-sheet/export/pdf', [\App\Http\Controllers\Admin\ReportController::class, 'exportStockBalanceSheetPdf'])->name('stock-balance-sheet.export.pdf');
         Route::get('/stock-balance-sheet/export/excel', [\App\Http\Controllers\Admin\ReportController::class, 'exportStockBalanceSheet'])->name('stock-balance-sheet.export.excel');
         Route::get('/group-product-sales-year', [\App\Http\Controllers\Admin\ReportController::class, 'groupProductSalesByYearReport'])->name('group-product-sales-year');
         Route::get('/group-product-sales-year/export/pdf', [\App\Http\Controllers\Admin\ReportController::class, 'exportGroupProductSalesByYearPdf'])->name('group-product-sales-year.export.pdf');

@@ -35,10 +35,10 @@
             </div>
         </div>
         <button type="submit" class="btn btn-primary mr-1">View Report</button>
+        <button type="submit" formaction="{{ route('admin.reports.stock-balance-sheet.export.pdf') }}" formtarget="_blank" class="btn btn-danger mr-1">
+            <i class="fas fa-file-pdf"></i> Print PDF
+        </button>
         <button type="submit" formaction="{{ route('admin.reports.stock-balance-sheet.export.excel') }}" class="btn btn-success mr-1">Download Excel</button>
-        @if($agent && $rows->isNotEmpty())
-            <button type="button" id="print-stock-balance" class="btn btn-outline-secondary">Print</button>
-        @endif
     </form>
 
     @if(!$agent)
@@ -54,11 +54,11 @@
                 <table class="table table-bordered table-sm stock-balance-table mb-0">
                     <thead>
                         <tr>
-                            <th scope="col">Item Code</th>
-                            <th scope="col">Description</th>
-                            <th scope="col">Group</th>
-                            <th scope="col" class="text-right">Current Stock</th>
-                            <th scope="col" class="text-right">Lorry Stock</th>
+                            <th scope="col" class="col-tight">Item Code</th>
+                            <th scope="col" class="col-description">Description</th>
+                            <th scope="col" class="col-tight">Group</th>
+                            <th scope="col" class="col-tight text-center">Current Stock</th>
+                            <th scope="col" class="col-tight col-lorry text-center">Lorry Stock</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -66,17 +66,21 @@
                         @forelse($rows as $row)
                             @if($previousGroup !== null && $row['group'] !== $previousGroup)
                                 <tr class="group-separator-row" aria-hidden="true">
-                                    <td colspan="5">&nbsp;</td>
+                                    <td>&nbsp;</td>
+                                    <td></td>
+                                    <td></td>
+                                    <td></td>
+                                    <td></td>
                                 </tr>
                             @endif
                             @php($previousGroup = $row['group'])
                             <tr>
-                                <td class="text-nowrap">{{ $row['code'] }}</td>
-                                <td>{{ $row['description'] }}</td>
-                                <td>{{ $row['group'] }}</td>
-                                <td class="text-right text-nowrap">{{ rtrim(rtrim(number_format($row['current_stock'], 4), '0'), '.') }}</td>
-                                <td class="lorry-count-cell text-right">
-                                    <input type="text" inputmode="decimal" class="form-control form-control-sm text-right lorry-count-input d-print-none"
+                                <td class="col-tight">{{ $row['code'] }}</td>
+                                <td class="col-description">{{ $row['description'] }}</td>
+                                <td class="col-tight">{{ $row['group'] }}</td>
+                                <td class="col-tight text-center">{{ rtrim(rtrim(number_format($row['current_stock'], 4), '0'), '.') }}</td>
+                                <td class="lorry-count-cell col-tight col-lorry text-center">
+                                    <input type="text" inputmode="decimal" class="form-control form-control-sm text-center lorry-count-input d-print-none"
                                            aria-label="Lorry stock for {{ $row['code'] }}" autocomplete="off">
                                     <span class="lorry-count-value d-none d-print-inline"></span>
                                 </td>
@@ -94,21 +98,37 @@
 
 @push('styles')
     <style>
+        table.stock-balance-table {
+            width: 100%;
+            border-color: #475569;
+        }
+
         table.stock-balance-table th {
-            background-color: #334155;
+            background-color: #2b8ae2;
             color: #fff;
             white-space: nowrap;
+            border-color: #475569;
         }
 
         .stock-balance-table th,
         .stock-balance-table td {
             vertical-align: middle;
+            border-color: #475569;
+            padding: 0.25rem 0.45rem;
+        }
+
+        .stock-balance-table .col-tight {
+            width: 1%;
+            white-space: nowrap;
+        }
+
+        .stock-balance-table .col-description {
+            width: auto;
         }
 
         .stock-balance-table .lorry-count-cell {
             background-color: #fff4cc;
-            min-width: 7rem;
-            width: 8rem;
+            min-width: 6rem;
         }
 
         .lorry-count-input {
@@ -119,11 +139,11 @@
         .stock-balance-table tr.group-separator-row td {
             height: 1.25rem;
             padding: 0;
-            background-color: #f8fafc;
+            background-color: #fff;
         }
 
         @media print {
-            @page { size: A4 portrait; margin: 11mm; }
+            @page { size: A4 portrait; margin: 7mm; }
 
             .main-header, .main-sidebar, .main-footer, .content-header,
             .content-wrapper .card-header, .content-wrapper .alert { display: none !important; }
@@ -131,31 +151,31 @@
             .content-wrapper { margin: 0 !important; background: #fff; }
             .content-wrapper .content, .content-wrapper .container-fluid, .content-wrapper .card-body { padding: 0 !important; }
             .content-wrapper .card { border: 0; box-shadow: none; }
+            #stock-balance-sheet header { margin-bottom: 3mm !important; }
+            #stock-balance-sheet header h2 { font-size: 13pt; margin-bottom: 1mm !important; }
             #stock-balance-sheet .table-responsive { overflow: visible; }
-            .stock-balance-table { font-size: 10pt; }
+            .stock-balance-table {
+                width: 100%;
+                font-size: 9pt;
+                line-height: 1.25;
+                border-collapse: collapse;
+            }
+            .stock-balance-table th,
+            .stock-balance-table td {
+                padding: 1.5pt 4pt;
+                border: 0.75pt solid #475569 !important;
+            }
             .stock-balance-table thead { display: table-header-group; }
             .stock-balance-table tr { break-inside: avoid; }
-            table.stock-balance-table th { background: #e2e8f0; color: #111; }
-            .stock-balance-table .lorry-count-cell { background: #fff; min-width: 5rem; width: 5rem; }
-            .stock-balance-table tr.group-separator-row td { background: #fff; height: 10pt; }
+            table.stock-balance-table th {
+                background-color: #2b8ae2 !important;
+                color: #fff !important;
+                -webkit-print-color-adjust: exact;
+                print-color-adjust: exact;
+            }
+            .stock-balance-table .col-lorry { min-width: 24mm; }
+            .stock-balance-table .lorry-count-cell { background: #fff !important; }
+            .stock-balance-table tr.group-separator-row td { background: #fff !important; height: 11pt; padding: 0; }
         }
     </style>
 @endpush
-
-@if($agent && $rows->isNotEmpty())
-    @push('scripts')
-        <script>
-            const stockBalanceTable = document.querySelector('.stock-balance-table');
-            document.getElementById('print-stock-balance').addEventListener('click', () => window.print());
-            window.addEventListener('beforeprint', () => {
-                stockBalanceTable.querySelectorAll('.lorry-count-cell').forEach(cell => {
-                    cell.querySelector('.lorry-count-value').textContent = cell.querySelector('.lorry-count-input').value;
-                });
-                const timestamp = new Intl.DateTimeFormat('en-GB', {
-                    dateStyle: 'short', timeStyle: 'medium', timeZone: 'Asia/Kuala_Lumpur', hourCycle: 'h23',
-                }).format(new Date()).replace(',', '');
-                document.getElementById('stock-balance-printed-at').textContent = `${timestamp} MYT`;
-            });
-        </script>
-    @endpush
-@endif

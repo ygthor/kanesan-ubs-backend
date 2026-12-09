@@ -126,6 +126,122 @@ class ReportController extends Controller
         return Excel::download(new StockBalanceSheetExport($report), 'stock-balance-sheet.xlsx');
     }
 
+    public function exportStockBalanceSheetPdf(Request $request, StockService $stockService)
+    {
+        $this->checkAccess();
+
+        $report = $this->stockBalanceSheetData($request, $stockService, requireAgent: true);
+        $agentCode = $report['agent']->username ?: $report['agent']->name;
+        $filename = 'stock_balance_sheet_' . preg_replace('/[^A-Za-z0-9_-]+/', '_', $agentCode) . '_' . now()->format('Ymd_His') . '.pdf';
+
+        $pdf = new ReportPDF('P', 'mm', 'A4', true, 'UTF-8', false);
+        $pdf->printedAt = $report['printedAt'];
+        $pdf->SetCreator('KBS System');
+        $pdf->SetAuthor(auth()->user()->name ?? 'System');
+        $pdf->SetTitle('Stock Balance Sheet - ' . $agentCode);
+        $pdf->SetMargins(7, 7, 7);
+        $pdf->SetAutoPageBreak(false, 10);
+        $pdf->setPrintHeader(false);
+        $pdf->setPrintFooter(true);
+        $pdf->AddPage();
+
+        $this->renderStockBalanceSheetPdfCells($pdf, $report);
+
+        return response($pdf->Output($filename, 'S'), 200, [
+            'Content-Type' => 'application/pdf',
+            'Content-Disposition' => 'inline; filename="' . $filename . '"',
+        ]);
+    }
+
+    private function renderStockBalanceSheetPdfCells(\TCPDF $pdf, array $report): void
+    {
+        $agentCode = $report['agent']->username ?: $report['agent']->name;
+        $groupLabel = $report['group'] !== '' ? $report['group'] : 'All groups';
+        $colW = [
+            'code' => 25.0,
+            'description' => 96.0,
+            'group' => 25.0,
+            'current' => 25.0,
+            'lorry' => 25.0,
+        ];
+        $tableWidth = array_sum($colW);
+        $pageBottom = $pdf->getPageHeight() - 11.0;
+
+        $drawPageHeader = function () use ($pdf, $agentCode, $groupLabel, $colW, $tableWidth): void {
+            $pdf->SetDrawColor(71, 85, 105);
+            $pdf->SetLineWidth(0.2);
+
+            $pdf->SetTextColor(30, 41, 59);
+            $pdf->SetFont('helvetica', 'B', 11);
+            $pdf->Cell($tableWidth / 2, 5.5, 'STOCK BALANCE SHEET - ' . $agentCode, 0, 0, 'L');
+            $pdf->SetFont('helvetica', 'B', 9);
+            $pdf->Cell($tableWidth / 2, 5.5, 'Group: ' . $groupLabel . '   |   Date: ' . now()->format('d/m/Y'), 0, 1, 'R');
+            $pdf->Ln(1.2);
+
+            $pdf->SetFillColor(43, 138, 226);
+            $pdf->SetTextColor(255, 255, 255);
+            $pdf->SetFont('helvetica', 'B', 8.5);
+            $pdf->Cell($colW['code'], 6.2, 'Item Code', 1, 0, 'L', true);
+            $pdf->Cell($colW['description'], 6.2, 'Description', 1, 0, 'L', true);
+            $pdf->Cell($colW['group'], 6.2, 'Group', 1, 0, 'L', true);
+            $pdf->Cell($colW['current'], 6.2, 'Current Stock', 1, 0, 'C', true);
+            $pdf->Cell($colW['lorry'], 6.2, 'Lorry Stock', 1, 1, 'C', true);
+
+            $pdf->SetTextColor(0, 0, 0);
+            $pdf->SetFont('helvetica', 'B', 8);
+        };
+
+        $drawPageHeader();
+
+        $rows = $report['rows'];
+        if ($rows->isEmpty()) {
+            $pdf->SetFont('helvetica', '', 8.5);
+            $pdf->Cell($tableWidth, 6.5, 'No active items match this item group.', 1, 1, 'L');
+            return;
+        }
+
+        $previousGroup = null;
+        $sepHeight = 4.8;
+        $baseRowHeight = 5.2;
+
+        foreach ($rows as $row) {
+            $description = (string) $row['description'];
+            $descLines = max(1, (int) $pdf->getNumLines($description, $colW['description'] - 1.5));
+            $rowHeight = max($baseRowHeight, ($descLines * 3.8) + 1.4);
+
+            $needsSeparator = $previousGroup !== null && $row['group'] !== $previousGroup;
+
+            if ($needsSeparator) {
+                if ($pdf->GetY() + $sepHeight + $rowHeight > $pageBottom) {
+                    $pdf->AddPage();
+                    $drawPageHeader();
+                } else {
+                    $pdf->Cell($colW['code'], $sepHeight, '', 1, 0, 'L');
+                    $pdf->Cell($colW['description'], $sepHeight, '', 1, 0, 'L');
+                    $pdf->Cell($colW['group'], $sepHeight, '', 1, 0, 'L');
+                    $pdf->Cell($colW['current'], $sepHeight, '', 1, 0, 'C');
+                    $pdf->Cell($colW['lorry'], $sepHeight, '', 1, 1, 'C');
+                }
+            } elseif ($pdf->GetY() + $rowHeight > $pageBottom) {
+                $pdf->AddPage();
+                $drawPageHeader();
+            }
+
+            $stockFormatted = rtrim(rtrim(number_format((float) $row['current_stock'], 4), '0'), '.');
+            $x = $pdf->GetX();
+            $y = $pdf->GetY();
+
+            $pdf->Cell($colW['code'], $rowHeight, (string) $row['code'], 1, 0, 'L', false, '', 1);
+            $pdf->MultiCell($colW['description'], $rowHeight, $description, 1, 'L', false, 0, '', '', true, 0, false, true, $rowHeight, 'M');
+            $pdf->SetXY($x + $colW['code'] + $colW['description'], $y);
+            $pdf->Cell($colW['group'], $rowHeight, (string) $row['group'], 1, 0, 'L', false, '', 1);
+            $pdf->Cell($colW['current'], $rowHeight, $stockFormatted, 1, 0, 'C', false, '', 1);
+            $pdf->Cell($colW['lorry'], $rowHeight, '', 1, 1, 'C');
+
+            $previousGroup = $row['group'];
+        }
+    }
+
     private function stockBalanceSheetData(Request $request, StockService $stockService, bool $requireAgent = false): array
     {
         $filters = $request->validate([
