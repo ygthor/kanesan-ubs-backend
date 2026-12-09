@@ -27,14 +27,13 @@ class StockBalanceSheetExport extends DefaultValueBinder implements FromArray, W
     {
         $agent = $this->report['agent'];
         $group = $this->report['group'] !== '' ? $this->report['group'] : 'All groups';
+        $layout = $this->buildTableLayout();
 
         return [
             ['STOCK BALANCE SHEET'],
             ['Agent No. ' . ($agent->username ?: $agent->name), null, 'Item Group: ' . $group],
             ['Item Code', 'Description', 'Group', 'Current Stock', 'Lorry Stock'],
-            ...$this->report['rows']->map(fn ($row) => [
-                $row['code'], $row['description'], $row['group'], $row['current_stock'], null,
-            ])->all(),
+            ...$layout['rows'],
             [$this->printedAt()],
         ];
     }
@@ -56,52 +55,118 @@ class StockBalanceSheetExport extends DefaultValueBinder implements FromArray, W
 
     public function columnWidths(): array
     {
-        return ['A' => 16, 'B' => 46, 'C' => 18, 'D' => 15, 'E' => 15];
+        return ['A' => 12, 'B' => 45, 'C' => 12, 'D' => 13, 'E' => 12];
     }
 
     public function styles(Worksheet $sheet): array
     {
-        $lastRow = $this->report['rows']->count() + 3;
+        $layout = $this->buildTableLayout();
+        $lastRow = $layout['lastRow'];
         $footerRow = $lastRow + 1;
+        $tableCellStyle = [
+            'borders' => ['allBorders' => ['borderStyle' => Border::BORDER_THIN, 'color' => ['rgb' => '475569']]],
+            'alignment' => ['vertical' => Alignment::VERTICAL_CENTER],
+        ];
 
         $sheet->mergeCells('A1:E1');
         $sheet->mergeCells('A2:B2');
         $sheet->mergeCells('C2:E2');
         $sheet->mergeCells("A{$footerRow}:E{$footerRow}");
         $sheet->freezePane('A4');
-        $sheet->getRowDimension(1)->setRowHeight(24);
-        $sheet->getRowDimension(2)->setRowHeight(20);
-        $sheet->getRowDimension(3)->setRowHeight(20);
-        $sheet->getRowDimension($footerRow)->setRowHeight(18);
+        $sheet->getRowDimension(1)->setRowHeight(20);
+        $sheet->getRowDimension(2)->setRowHeight(17);
+        $sheet->getRowDimension(3)->setRowHeight(18);
+        $sheet->getRowDimension($footerRow)->setRowHeight(16);
         $sheet->getStyle('A1:E1')->getAlignment()->setHorizontal(Alignment::HORIZONTAL_CENTER);
-        $sheet->getStyle("A3:E{$lastRow}")->applyFromArray([
-            'borders' => ['allBorders' => ['borderStyle' => Border::BORDER_THIN, 'color' => ['rgb' => 'BFC7D1']]],
-            'alignment' => ['vertical' => Alignment::VERTICAL_CENTER],
-        ]);
+        $sheet->getStyle('C2:E2')->getAlignment()->setHorizontal(Alignment::HORIZONTAL_RIGHT);
+        $sheet->getStyle("A3:E{$lastRow}")->applyFromArray($tableCellStyle);
+        $sheet->getStyle('D3:E3')->getAlignment()->setHorizontal(Alignment::HORIZONTAL_CENTER);
 
-        if ($lastRow > 3) {
-            $sheet->getStyle("A4:C{$lastRow}")->getAlignment()->setWrapText(true);
-            $sheet->getStyle("E4:E{$lastRow}")->getFill()->setFillType(Fill::FILL_SOLID)->getStartColor()->setRGB('FFF4CC');
+        foreach ($layout['dataRanges'] as [$startRow, $endRow]) {
+            $sheet->getStyle("A{$startRow}:E{$endRow}")->getFont()->setSize(9.5);
+            $sheet->getStyle("A{$startRow}:C{$endRow}")->getAlignment()->setWrapText(true);
+            $sheet->getStyle("D{$startRow}:D{$endRow}")->getAlignment()->setHorizontal(Alignment::HORIZONTAL_CENTER);
+
+            for ($row = $startRow; $row <= $endRow; $row++) {
+                $sheet->getRowDimension($row)->setRowHeight(15);
+            }
+        }
+
+        foreach ($layout['separatorRows'] as $separatorRow) {
+            $sheet->getRowDimension($separatorRow)->setRowHeight(14);
         }
 
         $sheet->getPageSetup()
             ->setPaperSize(PageSetup::PAPERSIZE_A4)
             ->setOrientation(PageSetup::ORIENTATION_PORTRAIT)
+            ->setFitToPage(true)
             ->setFitToWidth(1)
             ->setFitToHeight(0)
+            ->setHorizontalCentered(true)
             ->setRowsToRepeatAtTopByStartAndEnd(1, 3)
             ->setPrintArea("A1:E{$lastRow}");
-        $sheet->getPageMargins()->setLeft(0.35)->setRight(0.35)->setBottom(0.55);
+        $sheet->getPageMargins()
+            ->setTop(0.3)
+            ->setBottom(0.45)
+            ->setLeft(0.25)
+            ->setRight(0.25)
+            ->setHeader(0.15)
+            ->setFooter(0.2);
         $sheet->getHeaderFooter()->setOddFooter('&L' . $this->printedAt() . '&RPage &P of &N');
 
         return [
-            1 => ['font' => ['bold' => true, 'size' => 16, 'color' => ['rgb' => '22334A']]],
-            2 => ['font' => ['bold' => true, 'color' => ['rgb' => '334155']]],
+            1 => ['font' => ['bold' => true, 'size' => 13, 'color' => ['rgb' => '1E293B']]],
+            2 => ['font' => ['bold' => true, 'size' => 10, 'color' => ['rgb' => '334155']]],
             3 => [
-                'font' => ['bold' => true, 'color' => ['rgb' => 'FFFFFF']],
-                'fill' => ['fillType' => Fill::FILL_SOLID, 'startColor' => ['rgb' => '334155']],
+                'font' => ['bold' => true, 'size' => 9.5, 'color' => ['rgb' => 'FFFFFF']],
+                'fill' => ['fillType' => Fill::FILL_SOLID, 'startColor' => ['rgb' => '2B8AE2']],
             ],
-            $footerRow => ['font' => ['size' => 9, 'italic' => true, 'color' => ['rgb' => '475569']]],
+            $footerRow => ['font' => ['size' => 8.5, 'italic' => true, 'color' => ['rgb' => '475569']]],
+        ];
+    }
+
+    private function buildTableLayout(): array
+    {
+        $tableRows = [];
+        $dataRanges = [];
+        $separatorRows = [];
+        $previousGroup = null;
+        $rangeStart = null;
+        $excelRow = 4;
+
+        foreach ($this->report['rows'] as $row) {
+            if ($previousGroup !== null && $row['group'] !== $previousGroup) {
+                $dataRanges[] = [$rangeStart, $excelRow - 1];
+                $tableRows[] = [null, null, null, null, null];
+                $separatorRows[] = $excelRow;
+                $excelRow++;
+                $rangeStart = null;
+            }
+
+            if ($rangeStart === null) {
+                $rangeStart = $excelRow;
+            }
+
+            $tableRows[] = [
+                $row['code'],
+                $row['description'],
+                $row['group'],
+                $row['current_stock'],
+                null,
+            ];
+            $previousGroup = $row['group'];
+            $excelRow++;
+        }
+
+        if ($rangeStart !== null) {
+            $dataRanges[] = [$rangeStart, $excelRow - 1];
+        }
+
+        return [
+            'rows' => $tableRows,
+            'dataRanges' => $dataRanges,
+            'separatorRows' => $separatorRows,
+            'lastRow' => $excelRow - 1,
         ];
     }
 

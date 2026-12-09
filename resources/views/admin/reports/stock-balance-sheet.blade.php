@@ -62,7 +62,14 @@
                         </tr>
                     </thead>
                     <tbody>
+                        @php($previousGroup = null)
                         @forelse($rows as $row)
+                            @if($previousGroup !== null && $row['group'] !== $previousGroup)
+                                <tr class="group-separator-row" aria-hidden="true">
+                                    <td colspan="5">&nbsp;</td>
+                                </tr>
+                            @endif
+                            @php($previousGroup = $row['group'])
                             <tr>
                                 <td class="text-nowrap">{{ $row['code'] }}</td>
                                 <td>{{ $row['description'] }}</td>
@@ -109,6 +116,12 @@
             border-color: #d4ba70;
         }
 
+        .stock-balance-table tr.group-separator-row td {
+            height: 1.25rem;
+            padding: 0;
+            background-color: #f8fafc;
+        }
+
         @media print {
             @page { size: A4 portrait; margin: 11mm; }
 
@@ -124,6 +137,7 @@
             .stock-balance-table tr { break-inside: avoid; }
             table.stock-balance-table th { background: #e2e8f0; color: #111; }
             .stock-balance-table .lorry-count-cell { background: #fff; min-width: 5rem; width: 5rem; }
+            .stock-balance-table tr.group-separator-row td { background: #fff; height: 10pt; }
         }
     </style>
 @endpush
