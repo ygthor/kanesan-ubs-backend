@@ -262,6 +262,8 @@ class ReportController extends Controller
 
             $stock = $stockService->getAgentStockSummaryKeyed($agent->name ?: $agent->username);
             $rows = Icitem::active()
+                ->whereNotNull('GROUP')
+                ->whereRaw("TRIM(`GROUP`) != ''")
                 ->when($group !== '', fn ($query) => $query->where('GROUP', $group))
                 ->orderBy('GROUP')
                 ->orderBy('ITEMNO')
