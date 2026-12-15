@@ -11,12 +11,6 @@
 
 @section('card-title', 'Delivery Orders (DO)')
 
-@section('card-tools')
-    <a href="{{ route('admin.do.create') }}" class="btn btn-sm btn-primary">
-        <i class="fas fa-plus"></i> Add DO
-    </a>
-@endsection
-
 @section('admin-content')
     <!-- Filters -->
     <form method="GET" action="{{ route('admin.do.index') }}" class="mb-4">
@@ -93,10 +87,6 @@
                         <td>
                             <a href="{{ route('admin.do.show', $order->id) }}" class="btn btn-sm btn-link p-0 text-info">
                                 View
-                            </a>
-                            <span class="mx-1">|</span>
-                            <a href="{{ route('admin.do.edit', $order->id) }}" class="btn btn-sm btn-link p-0 text-primary">
-                                Edit
                             </a>
                         </td>
                     </tr>

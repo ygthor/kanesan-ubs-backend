@@ -6,9 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\DoChangeLog;
 use App\Models\Icitem;
 use App\Models\Order;
-use App\Models\User;
 use App\Services\StockService;
-use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 
@@ -91,70 +89,6 @@ class DoManagementController extends Controller
     }
 
     /**
-     * Show the form for creating a new DO.
-     */
-    public function create()
-    {
-        $this->checkAccess();
-
-        [$agents, $icitems] = $this->getFormLookups();
-
-        return view('admin.do.create', compact('agents', 'icitems'));
-    }
-
-    /**
-     * Store a newly created DO in storage.
-     */
-    public function store(Request $request)
-    {
-        $this->checkAccess();
-
-        $validated = $this->validateDoRequest($request);
-
-        DB::beginTransaction();
-        try {
-            $user = auth()->user();
-            $actor = $user->name ?? $user->username ?? null;
-
-            $order = new Order();
-            $order->type = 'DO';
-            $order->branch_id = 0;
-            $order->status = 'pending';
-            $order->order_date = Carbon::parse($validated['order_date']);
-            $order->agent_no = $validated['agent_no'];
-            $order->remarks = $validated['remarks'] ?? null;
-            $order->discount = 0;
-            $order->tax1_percentage = 0;
-            $order->created_by = $actor;
-            $order->updated_by = $actor;
-
-            $customRef = trim((string) ($validated['reference_no'] ?? ''));
-            $order->reference_no = $customRef !== '' ? $customRef : $order->getReferenceNo();
-            $order->save();
-
-            $this->syncOrderItems($order, $validated['items'] ?? []);
-
-            $order->load('items');
-            $order->calculate();
-            $order->save();
-
-            (new StockService())->recordOrderMovements($order);
-
-            DB::commit();
-
-            return redirect()
-                ->route('admin.do.index')
-                ->with('success', "DO {$order->reference_no} created successfully.");
-        } catch (\Exception $e) {
-            DB::rollBack();
-
-            return back()
-                ->withInput()
-                ->with('error', 'Failed to create DO: ' . $e->getMessage());
-        }
-    }
-
-    /**
      * Display the specified DO.
      */
     public function show($id)
@@ -173,105 +107,6 @@ class DoManagementController extends Controller
             ->get();
 
         return view('admin.do.show', compact('order', 'icitems'));
-    }
-
-    /**
-     * Show the form for editing the specified DO.
-     */
-    public function edit($id)
-    {
-        $this->checkAccess();
-
-        $order = Order::with(['items.item', 'changeLogs' => function ($q) {
-            $q->latest();
-        }])
-            ->where('type', 'DO')
-            ->findOrFail($id);
-
-        [$agents, $icitems] = $this->getFormLookups();
-
-        return view('admin.do.edit', compact('order', 'agents', 'icitems'));
-    }
-
-    /**
-     * Update the specified DO in storage.
-     */
-    public function update(Request $request, $id)
-    {
-        $this->checkAccess();
-
-        $order = Order::with(['items.item', 'changeLogs' => function ($q) {
-            $q->latest();
-        }])
-            ->where('type', 'DO')
-            ->findOrFail($id);
-
-        $validated = $this->validateDoRequest($request, $order->id);
-
-        $oldData = [
-            'reference_no' => $order->reference_no,
-            'order_date' => $order->order_date ? Carbon::parse($order->order_date)->toDateTimeString() : null,
-            'agent_no' => $order->agent_no,
-            'remarks' => $order->remarks,
-            'items' => $order->items->map(function ($i) {
-                return [
-                    'id' => $i->id,
-                    'product_no' => $i->product_no,
-                    'product_name' => $i->product_name ?: ($i->description ?: ($i->item->DESP ?? null)),
-                    'unit' => $i->unit,
-                    'quantity' => (float) $i->quantity,
-                ];
-            })->values()->all(),
-        ];
-
-        DB::beginTransaction();
-        try {
-            $stockService = new StockService();
-            $stockService->reverseOrderMovements($order);
-
-            $order->items()->delete();
-
-            $user = auth()->user();
-            $actor = $user->name ?? $user->username ?? null;
-
-            $order->type = 'DO';
-            $order->reference_no = trim((string) $validated['reference_no']);
-            $order->order_date = Carbon::parse($validated['order_date']);
-            $order->agent_no = $validated['agent_no'];
-            $order->remarks = $validated['remarks'] ?? null;
-            $order->discount = 0;
-            $order->tax1_percentage = 0;
-            $order->updated_by = $actor;
-            $order->save();
-
-            $this->syncOrderItems($order, $validated['items'] ?? []);
-
-            $order->load('items');
-            $order->calculate();
-            $order->save();
-
-            $stockService->recordOrderMovements($order);
-
-            $changeRemark = trim((string) ($validated['change_remark'] ?? ''));
-            $this->recordChangeLog(
-                $order,
-                'updated',
-                $changeRemark !== '' ? $changeRemark : "Updated DO {$order->reference_no}",
-                $oldData
-            );
-
-            DB::commit();
-
-            return redirect()
-                ->route('admin.do.index')
-                ->with('success', "DO {$order->reference_no} updated successfully.");
-        } catch (\Exception $e) {
-            DB::rollBack();
-
-            return back()
-                ->withInput()
-                ->with('error', 'Failed to update DO: ' . $e->getMessage());
-        }
     }
 
     /**
@@ -322,9 +157,7 @@ class DoManagementController extends Controller
             $orderItem->calculate();
             $orderItem->save();
 
-            $order->load('items');
-            $order->calculate();
-            $order->save();
+            $this->recalculateWithoutTouchingTimestamp($order);
 
             $stockService->recordOrderMovements($order);
 
@@ -392,9 +225,7 @@ class DoManagementController extends Controller
             $item->calculate();
             $item->save();
 
-            $order->load('items');
-            $order->calculate();
-            $order->save();
+            $this->recalculateWithoutTouchingTimestamp($order);
 
             $stockService->recordOrderMovements($order);
 
@@ -459,9 +290,7 @@ class DoManagementController extends Controller
                 ->whereIn('id', $validated['item_ids'])
                 ->delete();
 
-            $order->load('items');
-            $order->calculate();
-            $order->save();
+            $this->recalculateWithoutTouchingTimestamp($order);
 
             $stockService->recordOrderMovements($order);
 
@@ -509,9 +338,7 @@ class DoManagementController extends Controller
             $productNo = $item->product_no;
             $item->delete();
 
-            $order->load('items');
-            $order->calculate();
-            $order->save();
+            $this->recalculateWithoutTouchingTimestamp($order);
 
             $stockService->recordOrderMovements($order);
 
@@ -528,24 +355,17 @@ class DoManagementController extends Controller
     }
 
     /**
-     * Validate DO create/update request.
+     * Recalculate DO totals without modifying orders.updated_at.
      */
-    private function validateDoRequest(Request $request, ?int $ignoreOrderId = null): array
+    private function recalculateWithoutTouchingTimestamp(Order $order): void
     {
-        $refRule = $ignoreOrderId
-            ? 'required|string|max:255|unique:orders,reference_no,' . $ignoreOrderId
-            : 'nullable|string|max:255|unique:orders,reference_no';
-
-        return $request->validate([
-            'reference_no' => $refRule,
-            'order_date' => 'required|date',
-            'agent_no' => 'required|string|max:255',
-            'remarks' => 'nullable|string',
-            'items' => 'nullable|array',
-            'items.*.product_no' => 'required|string|exists:icitem,ITEMNO',
-            'items.*.quantity' => 'required|numeric|min:0.01',
-            'change_remark' => 'nullable|string|max:1000',
-        ]);
+        $originalUpdatedAt = $order->getRawOriginal('updated_at');
+        $order->load('items');
+        $order->calculate();
+        $order->updated_at = $originalUpdatedAt;
+        $order->timestamps = false;
+        $order->save();
+        $order->timestamps = true;
     }
 
     /**
@@ -564,67 +384,5 @@ class DoManagementController extends Controller
             'created_by' => $user?->id,
             'created_by_name' => $user ? ($user->name ?? $user->username ?? null) : null,
         ]);
-    }
-
-    /**
-     * Persist order items for a DO order.
-     */
-    private function syncOrderItems(Order $order, array $items): void
-    {
-        $itemCount = 1;
-        $referenceNo = $order->reference_no;
-
-        foreach ($items as $itemData) {
-            $icitem = Icitem::findOrFail($itemData['product_no']);
-            $unitPrice = (float) ($icitem->PRICE ?? 0);
-            $quantity = (float) $itemData['quantity'];
-
-            $orderItem = $order->items()->create([
-                'unique_key' => "{$referenceNo}|{$itemCount}",
-                'reference_no' => $referenceNo,
-                'order_id' => $order->id,
-                'item_count' => $itemCount,
-                'product_no' => $icitem->ITEMNO,
-                'product_name' => $icitem->DESP ?? $icitem->ITEMNO,
-                'description' => $icitem->DESP ?? $icitem->ITEMNO,
-                'sku_code' => $icitem->ITEMNO,
-                'unit' => $icitem->UNIT ?? null,
-                'quantity' => $quantity,
-                'unit_price' => $unitPrice,
-                'discount' => 0,
-                'is_free_good' => false,
-                'is_trade_return' => false,
-                'trade_return_is_good' => true,
-            ]);
-            $orderItem->calculate();
-            $orderItem->save();
-
-            $itemCount++;
-        }
-    }
-
-    /**
-     * Load agents, customers, and active items for create/edit forms.
-     */
-    private function getFormLookups(): array
-    {
-        $agents = User::select('id', 'name', 'username', 'email')
-            ->where(function ($query) {
-                $query->where('username', '!=', 'KBS')
-                    ->where('email', '!=', 'KBS@kanesan.my');
-            })
-            ->orderBy('name', 'asc')
-            ->get()
-            ->filter(function ($user) {
-                return !$user->hasRole('admin');
-            })
-            ->values();
-
-        $icitems = Icitem::active()
-            ->select('ITEMNO', 'DESP', 'UNIT', 'PRICE')
-            ->orderBy('ITEMNO', 'asc')
-            ->get();
-
-        return [$agents, $icitems];
     }
 }

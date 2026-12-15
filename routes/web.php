@@ -113,8 +113,8 @@ Route::middleware(['auth'])->prefix('admin')->name('admin.')->group(function () 
     Route::get('invoices', [\App\Http\Controllers\Admin\InvoiceController::class, 'index'])->name('invoices.index');
     Route::get('invoices/{id}', [\App\Http\Controllers\Admin\InvoiceController::class, 'show'])->name('invoices.show');
 
-    // DO Management (admin only - checked in controller; DO cannot be deleted, only items inside)
-    Route::resource('do', \App\Http\Controllers\Admin\DoManagementController::class)->except(['destroy']);
+    // DO Management (admin only - checked in controller; only DO items can be added/edited/deleted)
+    Route::resource('do', \App\Http\Controllers\Admin\DoManagementController::class)->only(['index', 'show']);
     Route::post('do/{do}/items', [\App\Http\Controllers\Admin\DoManagementController::class, 'storeItem'])->name('do.items.store');
     Route::delete('do/{do}/items', [\App\Http\Controllers\Admin\DoManagementController::class, 'destroyItems'])->name('do.items.bulk-destroy');
     Route::put('do/{do}/items/{item}', [\App\Http\Controllers\Admin\DoManagementController::class, 'updateItem'])->name('do.items.update');
