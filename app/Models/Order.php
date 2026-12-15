@@ -62,6 +62,14 @@ class Order extends BaseModel
     }
 
     /**
+     * Get the DO change logs for the order.
+     */
+    public function changeLogs()
+    {
+        return $this->hasMany(DoChangeLog::class, 'order_id');
+    }
+
+    /**
      * Accessor to get customer_name, using customer's name if company_name is empty
      */
     public function getCustomerNameAttribute($value)

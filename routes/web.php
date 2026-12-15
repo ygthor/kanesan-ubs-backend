@@ -113,6 +113,13 @@ Route::middleware(['auth'])->prefix('admin')->name('admin.')->group(function () 
     Route::get('invoices', [\App\Http\Controllers\Admin\InvoiceController::class, 'index'])->name('invoices.index');
     Route::get('invoices/{id}', [\App\Http\Controllers\Admin\InvoiceController::class, 'show'])->name('invoices.show');
 
+    // DO Management (admin only - checked in controller; DO cannot be deleted, only items inside)
+    Route::resource('do', \App\Http\Controllers\Admin\DoManagementController::class)->except(['destroy']);
+    Route::post('do/{do}/items', [\App\Http\Controllers\Admin\DoManagementController::class, 'storeItem'])->name('do.items.store');
+    Route::delete('do/{do}/items', [\App\Http\Controllers\Admin\DoManagementController::class, 'destroyItems'])->name('do.items.bulk-destroy');
+    Route::put('do/{do}/items/{item}', [\App\Http\Controllers\Admin\DoManagementController::class, 'updateItem'])->name('do.items.update');
+    Route::delete('do/{do}/items/{item}', [\App\Http\Controllers\Admin\DoManagementController::class, 'destroyItem'])->name('do.items.destroy');
+
     // Invoice Resync Management (KBS/admin only - checked in controller)
     Route::get('invoice/resync', [\App\Http\Controllers\Admin\InvoiceController::class, 'resync'])->name('invoice.resync');
     Route::post('invoice/resync', [\App\Http\Controllers\Admin\InvoiceController::class, 'updateModificationDate'])->name('invoice.resync.update');

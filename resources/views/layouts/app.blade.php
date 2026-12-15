@@ -166,6 +166,13 @@
                                 </a>
                             </li>
                             <li class="nav-item">
+                                <a href="{{ route('admin.do.index') }}"
+                                    class="nav-link {{ request()->is('admin/do*') ? 'active' : '' }}">
+                                    <i class="nav-icon fas fa-truck"></i>
+                                    <p>DO Mgmt.</p>
+                                </a>
+                            </li>
+                            <li class="nav-item">
                                 <a href="/admin/e-invoice-requests"
                                     class="nav-link {{ request()->is('admin/e-invoice-requests*') ? 'active' : '' }}">
                                     <i class="nav-icon fas fa-file-invoice"></i>
