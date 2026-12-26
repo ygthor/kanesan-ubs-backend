@@ -1040,15 +1040,14 @@ class ReportController extends Controller
         $rows = $query
             ->selectRaw("
                 oi.product_no as product_no,
-                COALESCE(NULLIF(i.DESP COLLATE utf8mb4_unicode_ci, ''), NULLIF(oi.product_name, ''), oi.product_no) as product_description,
+                COALESCE(MAX(NULLIF(i.DESP, '')) COLLATE utf8mb4_unicode_ci, MAX(NULLIF(oi.product_name, '')), oi.product_no) as product_description,
                 SUM(IF(o.type = 'INV', COALESCE(oi.quantity, 0), 0)) as inv_qty,
                 SUM(IF(o.type = 'CN', COALESCE(oi.quantity, 0), 0)) as cn_qty,
                 SUM(IF(o.type = 'INV' AND COALESCE(oi.is_free_good, 0) = 0, COALESCE(oi.amount, 0), 0)) as inv_amount,
                 SUM(IF(o.type = 'CN' AND COALESCE(oi.is_free_good, 0) = 0, COALESCE(oi.amount, 0), 0)) as cn_amount,
                 SUM(COALESCE(oi.discount, 0)) as discount_total
             ")
-            ->groupBy('oi.product_no')
-            ->groupByRaw("COALESCE(NULLIF(i.DESP COLLATE utf8mb4_unicode_ci, ''), NULLIF(oi.product_name, ''), oi.product_no)");
+            ->groupBy('oi.product_no');
 
         $allowedSort = [
             'product_no',
@@ -1067,7 +1066,7 @@ class ReportController extends Controller
 
         switch ($sortBy) {
             case 'product_description':
-                $rows->orderByRaw("COALESCE(NULLIF(i.DESP COLLATE utf8mb4_unicode_ci, ''), NULLIF(oi.product_name, ''), oi.product_no) {$sortDir}");
+                $rows->orderBy('product_description', $sortDir);
                 break;
             case 'inv_qty':
                 $rows->orderByRaw("SUM(IF(o.type = 'INV', COALESCE(oi.quantity, 0), 0)) {$sortDir}");
